@@ -2,6 +2,8 @@
 
 A standalone, single-file web application that acts as a virtual remote for Logitech Z407 Bluetooth computer speakers. It uses the **Web Bluetooth API** to reverse-engineer the protocol used by the physical dial.
 
+# You can use it here: https://dansleboby.github.io/z407/
+
 ## Features
 * 🎛 **Virtual Dial:** Controls Volume and Play/Pause.
 * 🔊 **Bass Mode:** Click the center of the dial to toggle between Volume (Blue) and Bass (Purple) modes.

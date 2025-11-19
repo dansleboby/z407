@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logitech Z407 Web Remote</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        /* Custom rotary dial style */
+        .dial-container {
+            background: radial-gradient(circle at center, #2d3748 0%, #1a202c 100%);
+            box-shadow: 
+                0 15px 20px -5px rgba(0, 0, 0, 0.6), /* Deeper shadow */
+                0 6px 8px -3px rgba(0, 0, 0, 0.4),
+                inset 0 2px 0 rgba(255, 255, 255, 0.15); /* Brighter inner highlight */
+            transition: border-color 0.4s ease, box-shadow 0.4s ease;
+        }
+        
+        /* Mode Styles */
+        .mode-vol {
+            border-color: #3b82f6; /* Blue-500 */
+            box-shadow: 
+                0 0 25px rgba(59, 130, 246, 0.4), /* Stronger glow */
+                inset 0 0 25px rgba(59, 130, 246, 0.15);
+        }
+        .mode-bass {
+            border-color: #a855f7; /* Purple-500 */
+            box-shadow: 
+                0 0 25px rgba(168, 85, 247, 0.4), /* Stronger glow */
+                inset 0 0 25px rgba(168, 85, 247, 0.15);
+        }
+
+        .btn-action:active { /* General button active state for outer controls */
+            transform: scale(0.95);
+            box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.3);
+        }
+        
+        /* Center Button Pulse */
+        .center-btn {
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.5); /* Inner shadow for depth */
+            transition: transform 0.1s ease-out, background-color 0.2s ease;
+        }
+        .center-btn:active {
+            transform: scale(0.92); /* Deeper press for center button */
+            box-shadow: inset 0 4px 8px rgba(0,0,0,0.6);
+        }
+        .center-btn:hover {
+            background-color: #374151; /* Darker gray on hover */
+        }
+
+        /* Console scrollbar */
+        .console-logs::-webkit-scrollbar {
+            width: 8px;
+        }
+        .console-logs::-webkit-scrollbar-track {
+            background: #1a202c; 
+        }
+        .console-logs::-webkit-scrollbar-thumb {
+            background: #4a5568; 
+            border-radius: 4px;
+        }
+        .status-dot {
+            height: 10px;
+            width: 10px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen flex flex-col items-center font-sans p-4">
+
+    <!-- Header -->
+    <header class="w-full max-w-md flex justify-between items-center mb-8 mt-4">
+        <h1 class="text-xl font-bold tracking-wider text-gray-300">LOGITECH <span class="text-blue-500">Z407</span></h1>
+        <div id="connectionStatus" class="flex items-center gap-2 text-sm text-red-400 font-mono">
+            <span class="status-dot bg-red-500 animate-pulse"></span>
+            <span>DISCONNECTED</span>
+        </div>
+    </header>
+
+    <!-- Connect Interface -->
+    <div id="connectPanel" class="w-full max-w-md bg-gray-800 rounded-xl p-6 shadow-lg mb-6 text-center">
+        <i class="fa-brands fa-bluetooth-b text-4xl text-blue-500 mb-4"></i>
+        <p class="text-gray-400 mb-6 text-sm">Ensure your speaker is powered on and the original remote is inactive.</p>
+        <button id="btnConnect" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-4 rounded-lg transition-colors shadow-md flex items-center justify-center gap-2">
+            <span>Find & Connect Speaker</span>
+        </button>
+    </div>
+
+    <!-- Controls Interface (Hidden by default) -->
+    <div id="controlPanel" class="w-full max-w-md hidden">
+        
+        <!-- Main Circular Control -->
+        <div class="flex justify-center mb-8">
+            <div id="dialRing" class="dial-container w-60 h-60 rounded-full flex flex-col items-center justify-center relative border-[8px] mode-vol">
+                
+                <!-- Top: Play/Pause -->
+                <button onclick="remote.sendCommand('8004')" class="btn-action absolute top-3 p-4 text-gray-300 hover:text-white transition-colors" title="Play/Pause">
+                    <i class="fa-solid fa-play text-2xl"></i>
+                </button>
+
+                <!-- Center: Toggle Mode Button -->
+                <button onclick="remote.toggleBassMode()" class="center-btn w-28 h-28 rounded-full bg-gray-800 border border-gray-700 flex flex-col items-center justify-center z-10 group">
+                    <i id="modeIcon" class="fa-solid fa-volume-high text-3xl text-blue-500 mb-1 transition-transform group-hover:scale-110"></i>
+                    <span id="modeText" class="text-xs font-bold tracking-widest text-gray-400 mt-1">VOLUME</span>
+                </button>
+                
+                <!-- Mode Switch Label (Fixed Positioning) -->
+                <span id="clickToSwitchText" class="absolute bottom-10 text-[10px] text-gray-500 font-bold tracking-wider pointer-events-none select-none">CLICK TO SWITCH</span>
+
+                <!-- Left: Vol Down -->
+                <button onclick="remote.sendCommand('8003')" class="btn-action absolute left-3 p-4 text-gray-300 hover:text-white transition-colors" title="Decrease">
+                    <i class="fa-solid fa-minus text-2xl"></i>
+                </button>
+
+                <!-- Right: Vol Up -->
+                <button onclick="remote.sendCommand('8002')" class="btn-action absolute right-3 p-4 text-gray-300 hover:text-white transition-colors" title="Increase">
+                    <i class="fa-solid fa-plus text-2xl"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Input Selection -->
+        <div class="bg-gray-800 rounded-xl p-4 shadow-lg mb-4">
+            <h3 class="text-xs text-gray-500 uppercase font-bold mb-3 tracking-wider">Input Source</h3>
+            <div class="grid grid-cols-3 gap-3">
+                <button onclick="remote.sendCommand('8101')" class="btn-action bg-gray-700 hover:bg-gray-600 p-3 rounded-lg flex flex-col items-center gap-1 transition-colors">
+                    <i class="fa-brands fa-bluetooth text-blue-400 text-lg"></i>
+                    <span class="text-xs">Bluetooth</span>
+                </button>
+                <button onclick="remote.sendCommand('8102')" class="btn-action bg-gray-700 hover:bg-gray-600 p-3 rounded-lg flex flex-col items-center gap-1 transition-colors">
+                    <i class="fa-solid fa-headphones-simple text-green-400 text-lg"></i>
+                    <span class="text-xs">AUX</span>
+                </button>
+                <button onclick="remote.sendCommand('8103')" class="btn-action bg-gray-700 hover:bg-gray-600 p-3 rounded-lg flex flex-col items-center gap-1 transition-colors">
+                    <i class="fa-solid fa-usb text-yellow-400 text-lg"></i>
+                    <span class="text-xs">USB</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- System Controls -->
+        <div class="bg-gray-800 rounded-xl p-4 shadow-lg mb-6">
+            <h3 class="text-xs text-gray-500 uppercase font-bold mb-3 tracking-wider">System</h3>
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="remote.sendCommand('8200')" class="btn-action bg-gray-700 hover:bg-gray-600 text-blue-300 p-3 rounded-lg text-sm font-medium transition-colors">
+                    <i class="fa-solid fa-link mr-2"></i> Pair Bluetooth
+                </button>
+                <button onclick="if(confirm('Factory Reset? This cannot be undone.')) remote.sendCommand('8300')" class="btn-action bg-gray-700 hover:bg-red-900 text-red-300 p-3 rounded-lg text-sm font-medium transition-colors">
+                    <i class="fa-solid fa-power-off mr-2"></i> Reset
+                </button>
+            </div>
+        </div>
+        
+        <button onclick="remote.disconnect()" class="w-full border border-gray-600 text-gray-400 hover:bg-gray-800 hover:text-white p-2 rounded-lg text-sm transition-colors">
+            Disconnect
+        </button>
+    </div>
+
+    <!-- Debug Console -->
+    <div class="w-full max-w-md mt-auto">
+        <div class="flex justify-between items-end mb-1 px-1">
+            <span class="text-xs text-gray-500 uppercase font-mono">Activity Log</span>
+            <button onclick="document.getElementById('console').innerHTML = ''" class="text-xs text-gray-500 hover:text-white">Clear</button>
+        </div>
+        <div id="console" class="console-logs h-32 bg-black/50 rounded-lg p-3 font-mono text-xs overflow-y-auto text-green-400 border border-gray-800">
+            <div class="opacity-50 italic">> Ready to connect...</div>
+        </div>
+    </div>
+
+<script>
+/**
+ * Configuration Constants
+ */
+const CONFIG = {
+    SERVICE_UUID: "0000fdc2-0000-1000-8000-00805f9b34fb",
+    COMMAND_CHAR_UUID: "c2e758b9-0e78-41e0-b0cb-98a593193fc5",
+    RESPONSE_CHAR_UUID: "b84ac9c6-29c5-46d4-bba1-9d534784330f",
+    
+    // Handshake Sequences (Hex Strings)
+    HANDSHAKE_1_SEND: "8405",
+    HANDSHAKE_1_RESP: "d40501",
+    HANDSHAKE_2_SEND: "8400",
+    HANDSHAKE_2_RESP: "d40001"
+};
+
+/**
+ * Logger Utility
+ */
+const log = (msg, type = 'info') => {
+    const consoleEl = document.getElementById('console');
+    const line = document.createElement('div');
+    const timestamp = new Date().toLocaleTimeString().split(' ')[0];
+    
+    line.innerHTML = `<span class="opacity-50">[${timestamp}]</span> ${msg}`;
+    
+    if (type === 'error') line.classList.add('text-red-400');
+    if (type === 'success') line.classList.add('text-blue-300');
+    if (type === 'tx') line.classList.add('text-yellow-300'); // Transmit
+    if (type === 'rx') line.classList.add('text-purple-300'); // Receive
+    
+    consoleEl.appendChild(line);
+    consoleEl.scrollTop = consoleEl.scrollHeight;
+    console.log(msg); 
+};
+
+/**
+ * UI State Manager
+ */
+const UI = {
+    setConnected: (isConnected) => {
+        const statusText = document.getElementById('connectionStatus');
+        const connectPanel = document.getElementById('connectPanel');
+        const controlPanel = document.getElementById('controlPanel');
+
+        if (isConnected) {
+            statusText.innerHTML = '<span class="status-dot bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.8)]"></span> <span class="text-green-400">CONNECTED</span>';
+            connectPanel.classList.add('hidden');
+            controlPanel.classList.remove('hidden');
+        } else {
+            statusText.innerHTML = '<span class="status-dot bg-red-500 animate-pulse"></span> <span class="text-red-400">DISCONNECTED</span>';
+            connectPanel.classList.remove('hidden');
+            controlPanel.classList.add('hidden');
+        }
+    },
+    
+    setBassMode: (isBass) => {
+        const ring = document.getElementById('dialRing');
+        const icon = document.getElementById('modeIcon');
+        const text = document.getElementById('modeText');
+        const clickToSwitchText = document.getElementById('clickToSwitchText');
+        
+        if (isBass) {
+            // Bass Mode Styles (Purple)
+            ring.classList.remove('mode-vol');
+            ring.classList.add('mode-bass');
+            icon.className = "fa-solid fa-music text-3xl text-purple-500 mb-1 transition-transform group-hover:scale-110";
+            text.innerText = "BASS MODE";
+            text.classList.replace("text-gray-400", "text-purple-400");
+            clickToSwitchText.classList.replace("text-gray-500", "text-purple-400");
+
+        } else {
+            // Volume Mode Styles (Blue)
+            ring.classList.remove('mode-bass');
+            ring.classList.add('mode-vol');
+            icon.className = "fa-solid fa-volume-high text-3xl text-blue-500 mb-1 transition-transform group-hover:scale-110";
+            text.innerText = "VOLUME";
+            text.classList.replace("text-purple-400", "text-gray-400");
+            clickToSwitchText.classList.replace("text-purple-400", "text-gray-500");
+        }
+    }
+};
+
+/**
+ * BLE Remote Class
+ */
+class Z407Remote {
+    constructor() {
+        this.device = null;
+        this.server = null;
+        this.commandChar = null;
+        this.isHandshakeComplete = false;
+        this.isBassMode = false; // Default to Volume mode
+    }
+
+    /**
+     * Convert hex string to Uint8Array
+     * e.g. "8405" -> [0x84, 0x05]
+     */
+    hexToBytes(hex) {
+        const bytes = [];
+        for (let c = 0; c < hex.length; c += 2) {
+            bytes.push(parseInt(hex.substr(c, 2), 16));
+        }
+        return new Uint8Array(bytes);
+    }
+
+    /**
+     * Convert DataView/ArrayBuffer to hex string
+     */
+    bytesToHex(dataView) {
+        return [...new Uint8Array(dataView.buffer)]
+            .map(b => b.toString(16).padStart(2, '0'))
+            .join('');
+    }
+
+    async connect() {
+        try {
+            log("Requesting Bluetooth Device...");
+            
+            this.device = await navigator.bluetooth.requestDevice({
+                filters: [{ services: [CONFIG.SERVICE_UUID] }]
+            });
+
+            this.device.addEventListener('gattserverdisconnected', this.onDisconnected.bind(this));
+
+            const deviceName = this.device.name || "Z407 Speaker";
+            log(`Found: ${deviceName}. Connecting to GATT...`);
+            
+            this.server = await this.device.gatt.connect();
+            log("GATT connected. waiting...");
+
+            await new Promise(r => setTimeout(r, 500));
+
+            const service = await this.server.getPrimaryService(CONFIG.SERVICE_UUID);
+            
+            this.commandChar = await service.getCharacteristic(CONFIG.COMMAND_CHAR_UUID);
+            const responseChar = await service.getCharacteristic(CONFIG.RESPONSE_CHAR_UUID);
+
+            await responseChar.startNotifications();
+            responseChar.addEventListener('characteristicvaluechanged', this.handleNotifications.bind(this));
+            
+            log("Notifications started. Initiating handshake...", 'info');
+            await this.sendCommand(CONFIG.HANDSHAKE_1_SEND, true);
+
+        } catch (error) {
+            if (error.name === 'SecurityError' && error.message.includes('permissions policy')) {
+                log("BLOCKED: Environment restricts Bluetooth.", 'error');
+                alert("⚠️ Security Restriction\n\nWeb Bluetooth is blocked in this preview window.\n\nPlease save this file to your computer and open it directly in Chrome or Edge.");
+            } else if (error.name === 'NetworkError') {
+                log("Connection unstable. Please try again.", 'error');
+                log("Tip: Move closer or remove batteries from original dial.", 'info');
+            } else {
+                log("Connection failed: " + error, 'error');
+            }
+            this.disconnect();
+        }
+    }
+
+    async disconnect() {
+        if (this.device && this.device.gatt.connected) {
+            this.device.gatt.disconnect();
+        } else {
+            this.onDisconnected();
+        }
+    }
+
+    onDisconnected() {
+        log("Device disconnected.", 'error');
+        UI.setConnected(false);
+        this.device = null;
+        this.server = null;
+        this.commandChar = null;
+        this.isHandshakeComplete = false;
+        this.isBassMode = false;
+        UI.setBassMode(false); // Reset UI to Volume mode on disconnect
+    }
+
+    async handleNotifications(event) {
+        const value = event.target.value;
+        const hexValue = this.bytesToHex(value);
+        log(`RX: ${hexValue}`, 'rx');
+
+        // Handshake Logic
+        if (hexValue === CONFIG.HANDSHAKE_1_RESP) {
+            log("Handshake Pt 1 ack. Waiting...");
+            setTimeout(() => {
+                log("Sending Pt 2...");
+                this.sendCommand(CONFIG.HANDSHAKE_2_SEND, true);
+            }, 150);
+        } else if (hexValue === CONFIG.HANDSHAKE_2_RESP || hexValue === "d40002") {
+            const isPerfect = (hexValue === CONFIG.HANDSHAKE_2_RESP);
+            log(isPerfect ? "Handshake Complete! Ready." : "Handshake accepted (Code 02).", 'success');
+            
+            this.isHandshakeComplete = true;
+            UI.setConnected(true);
+            UI.setBassMode(this.isBassMode); // Set initial UI mode
+        }
+    }
+
+    async sendCommand(hexString, isHandshake = false) {
+        if (!this.commandChar) {
+            log("Not connected!", 'error');
+            return;
+        }
+        
+        try {
+            const bytes = this.hexToBytes(hexString);
+            await this.commandChar.writeValue(bytes);
+            if(!isHandshake) log(`TX: ${hexString}`, 'tx');
+        } catch (error) {
+            log(`Send failed: ${error}`, 'error');
+        }
+    }
+
+    async toggleBassMode() {
+        // 0x8502 is the "Switch to bass/vol control" command
+        await this.sendCommand('8502');
+        
+        // Toggle internal state and update UI
+        this.isBassMode = !this.isBassMode;
+        UI.setBassMode(this.isBassMode);
+        
+        log(this.isBassMode ? "Switched to BASS mode" : "Switched to VOLUME mode");
+    }
+}
+
+const remote = new Z407Remote();
+
+if (!navigator.bluetooth) {
+    log("Web Bluetooth API not supported in this browser. Please use Chrome/Edge.", 'error');
+    document.getElementById('btnConnect').disabled = true;
+    document.getElementById('btnConnect').innerText = "Browser Not Supported";
+    document.getElementById('btnConnect').classList.add('bg-gray-600', 'cursor-not-allowed');
+    document.getElementById('btnConnect').classList.remove('bg-blue-600', 'hover:bg-blue-500');
+} else {
+    document.getElementById('btnConnect').addEventListener('click', () => remote.connect());
+}
+
+</script>
+</body>
+</html>

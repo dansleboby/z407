@@ -109,16 +109,28 @@
                 <!-- Mode Switch Label (Fixed Positioning) -->
                 <span id="clickToSwitchText" class="absolute bottom-10 text-[10px] text-gray-500 font-bold tracking-wider pointer-events-none select-none">CLICK TO SWITCH</span>
 
-                <!-- Left: Vol Down -->
-                <button onclick="remote.sendCommand('8003')" class="btn-action absolute left-3 p-4 text-gray-300 hover:text-white transition-colors" title="Decrease">
+                <!-- Left: Decrease Level -->
+                <button onclick="remote.adjustLevel('down')" class="btn-action absolute left-3 p-4 text-gray-300 hover:text-white transition-colors" title="Decrease">
                     <i class="fa-solid fa-minus text-2xl"></i>
                 </button>
 
-                <!-- Right: Vol Up -->
-                <button onclick="remote.sendCommand('8002')" class="btn-action absolute right-3 p-4 text-gray-300 hover:text-white transition-colors" title="Increase">
+                <!-- Right: Increase Level -->
+                <button onclick="remote.adjustLevel('up')" class="btn-action absolute right-3 p-4 text-gray-300 hover:text-white transition-colors" title="Increase">
                     <i class="fa-solid fa-plus text-2xl"></i>
                 </button>
             </div>
+        </div>
+        
+        <!-- Playback Controls (NEW) -->
+        <div class="bg-gray-800 rounded-xl p-4 shadow-lg mb-4 flex justify-between gap-3">
+            <button onclick="remote.sendCommand(CONFIG.CMD_PLAY_PREV)" class="btn-action bg-gray-700 hover:bg-gray-600 p-3 rounded-lg flex items-center justify-center gap-2 transition-colors w-1/2">
+                <i class="fa-solid fa-backward-step text-lg text-gray-300"></i>
+                <span class="text-xs">Previous Track</span>
+            </button>
+            <button onclick="remote.sendCommand(CONFIG.CMD_PLAY_NEXT)" class="btn-action bg-gray-700 hover:bg-gray-600 p-3 rounded-lg flex items-center justify-center gap-2 transition-colors w-1/2">
+                <span class="text-xs">Next Track</span>
+                <i class="fa-solid fa-forward-step text-lg text-gray-300"></i>
+            </button>
         </div>
 
         <!-- Input Selection -->
@@ -147,7 +159,8 @@
                 <button onclick="remote.sendCommand('8200')" class="btn-action bg-gray-700 hover:bg-gray-600 text-blue-300 p-3 rounded-lg text-sm font-medium transition-colors">
                     <i class="fa-solid fa-link mr-2"></i> Pair Bluetooth
                 </button>
-                <button onclick="if(confirm('Factory Reset? This cannot be undone.')) remote.sendCommand('8300')" class="btn-action bg-gray-700 hover:bg-red-900 text-red-300 p-3 rounded-lg text-sm font-medium transition-colors">
+                <!-- NOTE: Replaced confirm() with a custom console message -->
+                <button onclick="remote.requestReset()" class="btn-action bg-gray-700 hover:bg-red-900 text-red-300 p-3 rounded-lg text-sm font-medium transition-colors">
                     <i class="fa-solid fa-power-off mr-2"></i> Reset
                 </button>
             </div>
@@ -162,7 +175,7 @@
     <div class="w-full max-w-md mt-auto">
         <div class="flex justify-between items-end mb-1 px-1">
             <span class="text-xs text-gray-500 uppercase font-mono">Activity Log</span>
-            <button onclick="document.getElementById('console').innerHTML = ''" class="text-xs text-gray-500 hover:text-white">Clear</button>
+            <button onclick="document.getElementById('console').innerHTML = '<div class=\'opacity-50 italic\'>&gt; Ready to connect...</div>'" class="text-xs text-gray-500 hover:text-white">Clear</button>
         </div>
         <div id="console" class="console-logs h-32 bg-black/50 rounded-lg p-3 font-mono text-xs overflow-y-auto text-green-400 border border-gray-800">
             <div class="opacity-50 italic">> Ready to connect...</div>
@@ -182,7 +195,22 @@ const CONFIG = {
     HANDSHAKE_1_SEND: "8405",
     HANDSHAKE_1_RESP: "d40501",
     HANDSHAKE_2_SEND: "8400",
-    HANDSHAKE_2_RESP: "d40001"
+    HANDSHAKE_2_RESP: "d40001",
+    // HANDSHAKE_COMPLETE: "d40003", // Removed as per user request to not wait for this code
+
+    // Command Codes (based on protocol discovery)
+    CMD_VOL_UP: "8002",
+    CMD_VOL_DOWN: "8003",
+    CMD_BASS_UP: "8000",
+    CMD_BASS_DOWN: "8001",
+    CMD_PLAY_PAUSE: "8004",
+    CMD_PLAY_NEXT: "8005",
+    CMD_PLAY_PREV: "8006",
+    CMD_TOGGLE_MODE: "8502", // Sends mode switch chime/signal
+    CMD_SOUND_1: "8501", // Failure/Disconnect Chime
+    CMD_SOUND_3: "8503", // Connection Chime
+    CMD_RESET: "8300",
+    
 };
 
 /**
@@ -299,7 +327,7 @@ class Z407Remote {
             log(`Found: ${deviceName}. Connecting to GATT...`);
             
             this.server = await this.device.gatt.connect();
-            log("GATT connected. waiting...");
+            log("GATT connected. Waiting...");
 
             await new Promise(r => setTimeout(r, 500));
 
@@ -317,7 +345,8 @@ class Z407Remote {
         } catch (error) {
             if (error.name === 'SecurityError' && error.message.includes('permissions policy')) {
                 log("BLOCKED: Environment restricts Bluetooth.", 'error');
-                alert("⚠️ Security Restriction\n\nWeb Bluetooth is blocked in this preview window.\n\nPlease save this file to your computer and open it directly in Chrome or Edge.");
+                // Use custom console message instead of standard alert()
+                console.error("⚠️ Security Restriction: Web Bluetooth is blocked in this preview window. Please save this file to your computer and open it directly in Chrome or Edge."); 
             } else if (error.name === 'NetworkError') {
                 log("Connection unstable. Please try again.", 'error');
                 log("Tip: Move closer or remove batteries from original dial.", 'info');
@@ -360,18 +389,24 @@ class Z407Remote {
                 this.sendCommand(CONFIG.HANDSHAKE_2_SEND, true);
             }, 150);
         } else if (hexValue === CONFIG.HANDSHAKE_2_RESP || hexValue === "d40002") {
+            // MODIFIED: Immediately confirm connection upon receiving the second handshake acknowledgment
             const isPerfect = (hexValue === CONFIG.HANDSHAKE_2_RESP);
-            log(isPerfect ? "Handshake Complete! Ready." : "Handshake accepted (Code 02).", 'success');
+            log(isPerfect ? "Handshake Complete! Connection established." : "Handshake accepted (Code 02). Connection established.", 'success');
             
             this.isHandshakeComplete = true;
             UI.setConnected(true);
             UI.setBassMode(this.isBassMode); // Set initial UI mode
         }
+        // Removed the check for CONFIG.HANDSHAKE_COMPLETE (d40003) as per user request.
+        // Other confirmation codes (c000 series, c101, etc.) are logged by the generic RX log.
     }
 
+    /**
+     * Sends a direct hex command string. Used for static actions (e.g., input switching).
+     */
     async sendCommand(hexString, isHandshake = false) {
         if (!this.commandChar) {
-            log("Not connected!", 'error');
+            log("Not connected! Command: " + hexString, 'error');
             return;
         }
         
@@ -384,15 +419,63 @@ class Z407Remote {
         }
     }
 
+    /**
+     * Toggles between Volume and Bass adjustment modes.
+     */
     async toggleBassMode() {
-        // 0x8502 is the "Switch to bass/vol control" command
-        await this.sendCommand('8502');
+        // 0x8502 is the command that triggers the mode switch chime/signal
+        await this.sendCommand(CONFIG.CMD_TOGGLE_MODE);
         
         // Toggle internal state and update UI
         this.isBassMode = !this.isBassMode;
         UI.setBassMode(this.isBassMode);
         
         log(this.isBassMode ? "Switched to BASS mode" : "Switched to VOLUME mode");
+    }
+
+    /**
+     * Sends the correct Volume or Bass command based on the current mode.
+     */
+    async adjustLevel(direction) {
+        if (!this.commandChar) {
+            log("Not connected!", 'error');
+            return;
+        }
+        
+        let hexCode = "";
+        let action = "";
+
+        if (this.isBassMode) {
+            if (direction === 'up') {
+                hexCode = CONFIG.CMD_BASS_UP;
+                action = "Bass Up";
+            } else {
+                hexCode = CONFIG.CMD_BASS_DOWN;
+                action = "Bass Down";
+            }
+        } else {
+            if (direction === 'up') {
+                hexCode = CONFIG.CMD_VOL_UP;
+                action = "Volume Up";
+            } else {
+                hexCode = CONFIG.CMD_VOL_DOWN;
+                action = "Volume Down";
+            }
+        }
+
+        try {
+            const bytes = this.hexToBytes(hexCode);
+            await this.commandChar.writeValue(bytes);
+            log(`TX: ${hexCode} (${action})`, 'tx');
+        } catch (error) {
+            log(`Send failed: ${error}`, 'error');
+        }
+    }
+    
+    // Custom method to handle Reset (replaces the standard confirm() dialog)
+    requestReset() {
+        log("Factory Reset requested. Sending '8300' now. The speaker should confirm with '0xc300'.", 'error');
+        this.sendCommand(CONFIG.CMD_RESET);
     }
 }
 

@@ -11,42 +11,42 @@
         .dial-container {
             background: radial-gradient(circle at center, #2d3748 0%, #1a202c 100%);
             box-shadow: 
-                0 15px 20px -5px rgba(0, 0, 0, 0.6), /* Deeper shadow */
+                0 15px 20px -5px rgba(0, 0, 0, 0.6),
                 0 6px 8px -3px rgba(0, 0, 0, 0.4),
-                inset 0 2px 0 rgba(255, 255, 255, 0.15); /* Brighter inner highlight */
+                inset 0 2px 0 rgba(255, 255, 255, 0.15);
             transition: border-color 0.4s ease, box-shadow 0.4s ease;
         }
         
         /* Mode Styles */
         .mode-vol {
-            border-color: #3b82f6; /* Blue-500 */
+            border-color: #3b82f6;
             box-shadow: 
-                0 0 25px rgba(59, 130, 246, 0.4), /* Stronger glow */
+                0 0 25px rgba(59, 130, 246, 0.4),
                 inset 0 0 25px rgba(59, 130, 246, 0.15);
         }
         .mode-bass {
-            border-color: #a855f7; /* Purple-500 */
+            border-color: #a855f7;
             box-shadow: 
-                0 0 25px rgba(168, 85, 247, 0.4), /* Stronger glow */
+                0 0 25px rgba(168, 85, 247, 0.4),
                 inset 0 0 25px rgba(168, 85, 247, 0.15);
         }
 
-        .btn-action:active { /* General button active state for outer controls */
+        .btn-action:active {
             transform: scale(0.95);
             box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.3);
         }
         
         /* Center Button Pulse */
         .center-btn {
-            box-shadow: inset 0 2px 5px rgba(0,0,0,0.5); /* Inner shadow for depth */
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.5);
             transition: transform 0.1s ease-out, background-color 0.2s ease;
         }
         .center-btn:active {
-            transform: scale(0.92); /* Deeper press for center button */
+            transform: scale(0.92);
             box-shadow: inset 0 4px 8px rgba(0,0,0,0.6);
         }
         .center-btn:hover {
-            background-color: #374151; /* Darker gray on hover */
+            background-color: #374151;
         }
 
         /* Console scrollbar */
@@ -65,6 +65,29 @@
             width: 10px;
             border-radius: 50%;
             display: inline-block;
+        }
+        
+        /* Active source indicator */
+        .source-btn.active-bluetooth {
+            background-color: #1e3a5f !important;
+            border: 2px solid #3b82f6;
+        }
+        .source-btn.active-aux {
+            background-color: #14532d !important;
+            border: 2px solid #22c55e;
+        }
+        .source-btn.active-usb {
+            background-color: #422006 !important;
+            border: 2px solid #eab308;
+        }
+        
+        /* Inactivity warning */
+        .inactivity-warning {
+            animation: pulse-warning 2s infinite;
+        }
+        @keyframes pulse-warning {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
         }
     </style>
 </head>
@@ -91,12 +114,26 @@
     <!-- Controls Interface (Hidden by default) -->
     <div id="controlPanel" class="w-full max-w-md hidden">
         
+        <!-- Inactivity Warning Banner (Hidden by default) -->
+        <div id="inactivityWarning" class="hidden bg-yellow-900/50 border border-yellow-600 rounded-xl p-3 mb-4 text-center inactivity-warning">
+            <span class="text-xs text-yellow-300">
+                <i class="fa-solid fa-triangle-exclamation mr-1"></i>
+                Inactive for a while. Speaker may disconnect soon.
+            </span>
+        </div>
+        
+        <!-- Current Source Display -->
+        <div id="currentSourceDisplay" class="bg-gray-800 rounded-xl p-3 shadow-lg mb-4 text-center">
+            <span class="text-xs text-gray-500 uppercase font-bold tracking-wider">Current Source: </span>
+            <span id="currentSourceText" class="text-sm font-bold text-gray-300">Unknown</span>
+        </div>
+        
         <!-- Main Circular Control -->
         <div class="flex justify-center mb-8">
             <div id="dialRing" class="dial-container w-60 h-60 rounded-full flex flex-col items-center justify-center relative border-[8px] mode-vol">
                 
                 <!-- Top: Play/Pause -->
-                <button onclick="remote.sendCommand('8004')" class="btn-action absolute top-3 p-4 text-gray-300 hover:text-white transition-colors" title="Play/Pause">
+                <button onclick="remote.playPause()" class="btn-action absolute top-3 p-4 text-gray-300 hover:text-white transition-colors" title="Play/Pause">
                     <i class="fa-solid fa-play text-2xl"></i>
                 </button>
 
@@ -106,7 +143,7 @@
                     <span id="modeText" class="text-xs font-bold tracking-widest text-gray-400 mt-1">VOLUME</span>
                 </button>
                 
-                <!-- Mode Switch Label (Fixed Positioning) -->
+                <!-- Mode Switch Label -->
                 <span id="clickToSwitchText" class="absolute bottom-10 text-[10px] text-gray-500 font-bold tracking-wider pointer-events-none select-none">CLICK TO SWITCH</span>
 
                 <!-- Left: Decrease Level -->
@@ -121,13 +158,13 @@
             </div>
         </div>
         
-        <!-- Playback Controls (NEW) -->
+        <!-- Playback Controls -->
         <div class="bg-gray-800 rounded-xl p-4 shadow-lg mb-4 flex justify-between gap-3">
-            <button onclick="remote.sendCommand(CONFIG.CMD_PLAY_PREV)" class="btn-action bg-gray-700 hover:bg-gray-600 p-3 rounded-lg flex items-center justify-center gap-2 transition-colors w-1/2">
+            <button onclick="remote.previousTrack()" class="btn-action bg-gray-700 hover:bg-gray-600 p-3 rounded-lg flex items-center justify-center gap-2 transition-colors w-1/2">
                 <i class="fa-solid fa-backward-step text-lg text-gray-300"></i>
                 <span class="text-xs">Previous Track</span>
             </button>
-            <button onclick="remote.sendCommand(CONFIG.CMD_PLAY_NEXT)" class="btn-action bg-gray-700 hover:bg-gray-600 p-3 rounded-lg flex items-center justify-center gap-2 transition-colors w-1/2">
+            <button onclick="remote.nextTrack()" class="btn-action bg-gray-700 hover:bg-gray-600 p-3 rounded-lg flex items-center justify-center gap-2 transition-colors w-1/2">
                 <span class="text-xs">Next Track</span>
                 <i class="fa-solid fa-forward-step text-lg text-gray-300"></i>
             </button>
@@ -137,15 +174,15 @@
         <div class="bg-gray-800 rounded-xl p-4 shadow-lg mb-4">
             <h3 class="text-xs text-gray-500 uppercase font-bold mb-3 tracking-wider">Input Source</h3>
             <div class="grid grid-cols-3 gap-3">
-                <button onclick="remote.sendCommand('8101')" class="btn-action bg-gray-700 hover:bg-gray-600 p-3 rounded-lg flex flex-col items-center gap-1 transition-colors">
+                <button id="btnBluetooth" onclick="remote.switchSource('bluetooth')" class="source-btn btn-action bg-gray-700 hover:bg-gray-600 p-3 rounded-lg flex flex-col items-center gap-1 transition-colors">
                     <i class="fa-brands fa-bluetooth text-blue-400 text-lg"></i>
                     <span class="text-xs">Bluetooth</span>
                 </button>
-                <button onclick="remote.sendCommand('8102')" class="btn-action bg-gray-700 hover:bg-gray-600 p-3 rounded-lg flex flex-col items-center gap-1 transition-colors">
+                <button id="btnAux" onclick="remote.switchSource('aux')" class="source-btn btn-action bg-gray-700 hover:bg-gray-600 p-3 rounded-lg flex flex-col items-center gap-1 transition-colors">
                     <i class="fa-solid fa-headphones-simple text-green-400 text-lg"></i>
                     <span class="text-xs">AUX</span>
                 </button>
-                <button onclick="remote.sendCommand('8103')" class="btn-action bg-gray-700 hover:bg-gray-600 p-3 rounded-lg flex flex-col items-center gap-1 transition-colors">
+                <button id="btnUsb" onclick="remote.switchSource('usb')" class="source-btn btn-action bg-gray-700 hover:bg-gray-600 p-3 rounded-lg flex flex-col items-center gap-1 transition-colors">
                     <i class="fa-solid fa-usb text-yellow-400 text-lg"></i>
                     <span class="text-xs">USB</span>
                 </button>
@@ -156,10 +193,9 @@
         <div class="bg-gray-800 rounded-xl p-4 shadow-lg mb-6">
             <h3 class="text-xs text-gray-500 uppercase font-bold mb-3 tracking-wider">System</h3>
             <div class="grid grid-cols-2 gap-3">
-                <button onclick="remote.sendCommand('8200')" class="btn-action bg-gray-700 hover:bg-gray-600 text-blue-300 p-3 rounded-lg text-sm font-medium transition-colors">
+                <button onclick="remote.enablePairing()" class="btn-action bg-gray-700 hover:bg-gray-600 text-blue-300 p-3 rounded-lg text-sm font-medium transition-colors">
                     <i class="fa-solid fa-link mr-2"></i> Pair Bluetooth
                 </button>
-                <!-- NOTE: Replaced confirm() with a custom console message -->
                 <button onclick="remote.requestReset()" class="btn-action bg-gray-700 hover:bg-red-900 text-red-300 p-3 rounded-lg text-sm font-medium transition-colors">
                     <i class="fa-solid fa-power-off mr-2"></i> Reset
                 </button>
@@ -184,73 +220,190 @@
 
 <script>
 /**
- * Configuration Constants
+ * ============================================================================
+ * PROTOCOL CONFIGURATION
+ * Based on reverse-engineered Logitech Z407 BLE GATT Protocol
+ * ============================================================================
  */
 const CONFIG = {
+    // BLE Service and Characteristics
     SERVICE_UUID: "0000fdc2-0000-1000-8000-00805f9b34fb",
     COMMAND_CHAR_UUID: "c2e758b9-0e78-41e0-b0cb-98a593193fc5",
     RESPONSE_CHAR_UUID: "b84ac9c6-29c5-46d4-bba1-9d534784330f",
     
-    // Handshake Sequences (Hex Strings)
-    HANDSHAKE_1_SEND: "8405",
-    HANDSHAKE_1_RESP: "d40501",
-    HANDSHAKE_2_SEND: "8400",
-    HANDSHAKE_2_RESP: "d40001",
-    // HANDSHAKE_COMPLETE: "d40003", // Removed as per user request to not wait for this code
-
-    // Command Codes (based on protocol discovery)
-    CMD_VOL_UP: "8002",
-    CMD_VOL_DOWN: "8003",
+    // ========== COMMANDS (Send to speaker) ==========
+    
+    // Handshake Commands
+    CMD_HANDSHAKE_INIT: "8405",    // First step: Pairing Initiate
+    CMD_HANDSHAKE_ACK: "8400",     // Second step: Pairing Acknowledge
+    
+    // Audio Control Commands
     CMD_BASS_UP: "8000",
     CMD_BASS_DOWN: "8001",
-    CMD_PLAY_PAUSE: "8004",
-    CMD_PLAY_NEXT: "8005",
-    CMD_PLAY_PREV: "8006",
-    CMD_TOGGLE_MODE: "8502", // Sends mode switch chime/signal
-    CMD_SOUND_1: "8501", // Failure/Disconnect Chime
-    CMD_SOUND_3: "8503", // Connection Chime
-    CMD_RESET: "8300",
+    CMD_VOL_UP: "8002",
+    CMD_VOL_DOWN: "8003",
     
+    // Playback Control Commands
+    CMD_PLAY_PAUSE: "8004",
+    CMD_NEXT_TRACK: "8005",
+    CMD_PREV_TRACK: "8006",
+    
+    // Source Switching Commands
+    CMD_SRC_BLUETOOTH: "8101",
+    CMD_SRC_AUX: "8102",
+    CMD_SRC_USB: "8103",
+    
+    // System Commands
+    CMD_BT_PAIRING: "8200",       // Enable Bluetooth pairing mode
+    CMD_FACTORY_RESET: "8300",
+    
+    // Auditory Cue Commands
+    CMD_SOUND_UNKNOWN: "8500",    // Unknown effect
+    CMD_SOUND_FAIL: "8501",       // Plays failure/disconnect chime
+    CMD_SOUND_MODE: "8502",       // Plays mode switch chime
+    CMD_SOUND_CONNECT: "8503",    // Plays connection chime
+    
+    // ========== RESPONSES (Receive from speaker) ==========
+    
+    // Handshake Responses
+    RESP_HANDSHAKE_INIT: "d40501",   // Response to CMD_HANDSHAKE_INIT
+    RESP_HANDSHAKE_ACK: "d40001",    // Response to CMD_HANDSHAKE_ACK
+    RESP_HANDSHAKE_ACK_ALT: "d40002", // Alternative ack (observed in testing)
+    RESP_CONNECTED: "d40003",         // Connection fully established
+    
+    // Command Confirmations (cXXX mirrors 8XXX commands)
+    CONF_BASS_UP: "c000",
+    CONF_BASS_DOWN: "c001",
+    CONF_VOL_UP: "c002",
+    CONF_VOL_DOWN: "c003",
+    CONF_PLAY_PAUSE: "c004",
+    CONF_NEXT_TRACK: "c005",
+    CONF_PREV_TRACK: "c006",
+    CONF_SRC_BLUETOOTH: "c101",
+    CONF_SRC_AUX: "c102",
+    CONF_SRC_USB: "c103",
+    CONF_BT_PAIRING: "c200",
+    CONF_FACTORY_RESET: "c300",
+    CONF_SOUND_UNKNOWN: "c500",
+    CONF_SOUND_CONNECT: "c501",      // NOTE: c501 confirms Sound 3 (connection)
+    CONF_SOUND_MODE: "c502",         // NOTE: c502 confirms Sound 2 (mode switch)
+    CONF_SOUND_FAIL: "c503",         // NOTE: c503 confirms Sound 1 (failure)
+    
+    // Status Updates (sent only when source actually changes)
+    STATUS_SRC_BLUETOOTH: "cf04",
+    STATUS_SRC_AUX: "cf05",
+    STATUS_SRC_USB: "cf06",
+    
+    // Timing constants
+    HANDSHAKE_DELAY_MS: 150,         // Delay between handshake steps
+    INACTIVITY_WARNING_MS: 4 * 60 * 1000,  // 4 minutes (warn before 5min timeout)
+    SOURCE_SWITCH_TIMEOUT_MS: 2000,  // Timeout for source switch confirmation
+};
+
+// Human-readable response descriptions
+const RESPONSE_DESCRIPTIONS = {
+    // Handshake
+    "d40501": "Handshake init acknowledged",
+    "d40001": "Handshake ack acknowledged",
+    "d40002": "Handshake ack acknowledged (alt)",
+    "d40003": "Connection fully established",
+    
+    // Audio confirmations
+    "c000": "Bass Up confirmed",
+    "c001": "Bass Down confirmed",
+    "c002": "Volume Up confirmed",
+    "c003": "Volume Down confirmed",
+    
+    // Playback confirmations
+    "c004": "Play/Pause confirmed",
+    "c005": "Next Track confirmed",
+    "c006": "Previous Track confirmed",
+    
+    // Source switch confirmations (command received, switching...)
+    "c101": "Switching to Bluetooth...",
+    "c102": "Switching to AUX...",
+    "c103": "Switching to USB...",
+    
+    // System confirmations
+    "c200": "Bluetooth Pairing mode enabled",
+    "c300": "Factory Reset initiated",
+    
+    // Sound confirmations (NOTE: codes don't match command pattern!)
+    "c500": "Unknown sound acknowledged",
+    "c501": "Connection chime played",     // Confirms 8503
+    "c502": "Mode switch chime played",    // Confirms 8502
+    "c503": "Failure chime played",        // Confirms 8501
+    
+    // Source status updates (source has actually changed)
+    "cf04": "✓ Now on BLUETOOTH",
+    "cf05": "✓ Now on AUX",
+    "cf06": "✓ Now on USB",
 };
 
 /**
- * Logger Utility
+ * ============================================================================
+ * LOGGER UTILITY
+ * ============================================================================
  */
 const log = (msg, type = 'info') => {
     const consoleEl = document.getElementById('console');
     const line = document.createElement('div');
-    const timestamp = new Date().toLocaleTimeString().split(' ')[0];
+    const timestamp = new Date().toLocaleTimeString('en-US', { hour12: false });
     
     line.innerHTML = `<span class="opacity-50">[${timestamp}]</span> ${msg}`;
     
-    if (type === 'error') line.classList.add('text-red-400');
-    if (type === 'success') line.classList.add('text-blue-300');
-    if (type === 'tx') line.classList.add('text-yellow-300'); // Transmit
-    if (type === 'rx') line.classList.add('text-purple-300'); // Receive
+    const typeStyles = {
+        'error': 'text-red-400',
+        'success': 'text-blue-300',
+        'tx': 'text-yellow-300',
+        'rx': 'text-purple-300',
+        'status': 'text-green-400 font-bold',
+        'warn': 'text-yellow-400'
+    };
+    
+    if (typeStyles[type]) {
+        line.classList.add(...typeStyles[type].split(' '));
+    }
     
     consoleEl.appendChild(line);
     consoleEl.scrollTop = consoleEl.scrollHeight;
-    console.log(msg); 
+    console.log(`[${type.toUpperCase()}] ${msg}`);
 };
 
 /**
- * UI State Manager
+ * ============================================================================
+ * UI STATE MANAGER
+ * ============================================================================
  */
 const UI = {
     setConnected: (isConnected) => {
         const statusText = document.getElementById('connectionStatus');
         const connectPanel = document.getElementById('connectPanel');
         const controlPanel = document.getElementById('controlPanel');
+        const warningBanner = document.getElementById('inactivityWarning');
 
         if (isConnected) {
-            statusText.innerHTML = '<span class="status-dot bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.8)]"></span> <span class="text-green-400">CONNECTED</span>';
+            statusText.innerHTML = `
+                <span class="status-dot bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.8)]"></span>
+                <span class="text-green-400">CONNECTED</span>`;
             connectPanel.classList.add('hidden');
             controlPanel.classList.remove('hidden');
+            warningBanner.classList.add('hidden');
         } else {
-            statusText.innerHTML = '<span class="status-dot bg-red-500 animate-pulse"></span> <span class="text-red-400">DISCONNECTED</span>';
+            statusText.innerHTML = `
+                <span class="status-dot bg-red-500 animate-pulse"></span>
+                <span class="text-red-400">DISCONNECTED</span>`;
             connectPanel.classList.remove('hidden');
             controlPanel.classList.add('hidden');
+            warningBanner.classList.add('hidden');
         }
+    },
+    
+    setConnecting: () => {
+        const statusText = document.getElementById('connectionStatus');
+        statusText.innerHTML = `
+            <span class="status-dot bg-yellow-500 animate-pulse"></span>
+            <span class="text-yellow-400">CONNECTING...</span>`;
     },
     
     setBassMode: (isBass) => {
@@ -260,42 +413,92 @@ const UI = {
         const clickToSwitchText = document.getElementById('clickToSwitchText');
         
         if (isBass) {
-            // Bass Mode Styles (Purple)
             ring.classList.remove('mode-vol');
             ring.classList.add('mode-bass');
             icon.className = "fa-solid fa-music text-3xl text-purple-500 mb-1 transition-transform group-hover:scale-110";
             text.innerText = "BASS MODE";
-            text.classList.replace("text-gray-400", "text-purple-400");
-            clickToSwitchText.classList.replace("text-gray-500", "text-purple-400");
-
+            text.classList.remove("text-gray-400");
+            text.classList.add("text-purple-400");
+            clickToSwitchText.classList.remove("text-gray-500");
+            clickToSwitchText.classList.add("text-purple-400");
         } else {
-            // Volume Mode Styles (Blue)
             ring.classList.remove('mode-bass');
             ring.classList.add('mode-vol');
             icon.className = "fa-solid fa-volume-high text-3xl text-blue-500 mb-1 transition-transform group-hover:scale-110";
             text.innerText = "VOLUME";
-            text.classList.replace("text-purple-400", "text-gray-400");
-            clickToSwitchText.classList.replace("text-purple-400", "text-gray-500");
+            text.classList.remove("text-purple-400");
+            text.classList.add("text-gray-400");
+            clickToSwitchText.classList.remove("text-purple-400");
+            clickToSwitchText.classList.add("text-gray-500");
+        }
+    },
+    
+    setActiveSource: (source) => {
+        const btnBluetooth = document.getElementById('btnBluetooth');
+        const btnAux = document.getElementById('btnAux');
+        const btnUsb = document.getElementById('btnUsb');
+        const sourceText = document.getElementById('currentSourceText');
+        
+        // Remove all active classes
+        [btnBluetooth, btnAux, btnUsb].forEach(btn => {
+            btn.classList.remove('active-bluetooth', 'active-aux', 'active-usb');
+        });
+        
+        const sourceConfig = {
+            'bluetooth': { btn: btnBluetooth, cls: 'active-bluetooth', text: 'Bluetooth', color: 'text-blue-400' },
+            'aux': { btn: btnAux, cls: 'active-aux', text: 'AUX (3.5mm)', color: 'text-green-400' },
+            'usb': { btn: btnUsb, cls: 'active-usb', text: 'USB', color: 'text-yellow-400' },
+        };
+        
+        const config = sourceConfig[source];
+        if (config) {
+            config.btn.classList.add(config.cls);
+            sourceText.textContent = config.text;
+            sourceText.className = `text-sm font-bold ${config.color}`;
+        } else {
+            sourceText.textContent = 'Unknown';
+            sourceText.className = 'text-sm font-bold text-gray-300';
+        }
+    },
+    
+    setSourcePending: (sourceName) => {
+        const sourceText = document.getElementById('currentSourceText');
+        sourceText.textContent = `Switching to ${sourceName}...`;
+        sourceText.className = 'text-sm font-bold text-gray-400 animate-pulse';
+    },
+    
+    showInactivityWarning: (show) => {
+        const warningBanner = document.getElementById('inactivityWarning');
+        if (show) {
+            warningBanner.classList.remove('hidden');
+        } else {
+            warningBanner.classList.add('hidden');
         }
     }
 };
 
 /**
- * BLE Remote Class
+ * ============================================================================
+ * BLE REMOTE CLASS
+ * ============================================================================
  */
 class Z407Remote {
     constructor() {
         this.device = null;
         this.server = null;
         this.commandChar = null;
+        this.responseChar = null;
         this.isHandshakeComplete = false;
-        this.isBassMode = false; // Default to Volume mode
+        this.isBassMode = false;
+        this.currentSource = null;
+        this.pendingSourceSwitch = null;
+        this.lastActivityTime = null;
+        this.inactivityTimer = null;
+        this.handshakeTimeout = null;
     }
 
-    /**
-     * Convert hex string to Uint8Array
-     * e.g. "8405" -> [0x84, 0x05]
-     */
+    // ==================== Utility Methods ====================
+    
     hexToBytes(hex) {
         const bytes = [];
         for (let c = 0; c < hex.length; c += 2) {
@@ -304,17 +507,33 @@ class Z407Remote {
         return new Uint8Array(bytes);
     }
 
-    /**
-     * Convert DataView/ArrayBuffer to hex string
-     */
     bytesToHex(dataView) {
         return [...new Uint8Array(dataView.buffer)]
             .map(b => b.toString(16).padStart(2, '0'))
             .join('');
     }
+    
+    resetActivityTimer() {
+        this.lastActivityTime = Date.now();
+        UI.showInactivityWarning(false);
+        
+        if (this.inactivityTimer) {
+            clearTimeout(this.inactivityTimer);
+        }
+        
+        if (this.isHandshakeComplete) {
+            this.inactivityTimer = setTimeout(() => {
+                log("Warning: No activity for 4 minutes. Speaker may disconnect soon!", 'warn');
+                UI.showInactivityWarning(true);
+            }, CONFIG.INACTIVITY_WARNING_MS);
+        }
+    }
 
+    // ==================== Connection Methods ====================
+    
     async connect() {
         try {
+            UI.setConnecting();
             log("Requesting Bluetooth Device...");
             
             this.device = await navigator.bluetooth.requestDevice({
@@ -327,38 +546,57 @@ class Z407Remote {
             log(`Found: ${deviceName}. Connecting to GATT...`);
             
             this.server = await this.device.gatt.connect();
-            log("GATT connected. Waiting...");
+            log("GATT connected. Discovering services...");
 
+            // Brief delay for service discovery stability
             await new Promise(r => setTimeout(r, 500));
 
             const service = await this.server.getPrimaryService(CONFIG.SERVICE_UUID);
             
             this.commandChar = await service.getCharacteristic(CONFIG.COMMAND_CHAR_UUID);
-            const responseChar = await service.getCharacteristic(CONFIG.RESPONSE_CHAR_UUID);
+            this.responseChar = await service.getCharacteristic(CONFIG.RESPONSE_CHAR_UUID);
 
-            await responseChar.startNotifications();
-            responseChar.addEventListener('characteristicvaluechanged', this.handleNotifications.bind(this));
+            // Start listening for responses
+            await this.responseChar.startNotifications();
+            this.responseChar.addEventListener('characteristicvaluechanged', this.handleNotifications.bind(this));
             
-            log("Notifications started. Initiating handshake...", 'info');
-            await this.sendCommand(CONFIG.HANDSHAKE_1_SEND, true);
+            log("Notifications enabled. Starting handshake...", 'info');
+            
+            // Set handshake timeout (speaker disconnects if handshake not completed quickly)
+            this.handshakeTimeout = setTimeout(() => {
+                if (!this.isHandshakeComplete) {
+                    log("Handshake timeout - speaker did not respond in time", 'error');
+                    this.disconnect();
+                }
+            }, 5000);
+            
+            // Send first handshake command
+            await this.writeCommand(CONFIG.CMD_HANDSHAKE_INIT, true);
 
         } catch (error) {
-            if (error.name === 'SecurityError' && error.message.includes('permissions policy')) {
-                log("BLOCKED: Environment restricts Bluetooth.", 'error');
-                // Use custom console message instead of standard alert()
-                console.error("⚠️ Security Restriction: Web Bluetooth is blocked in this preview window. Please save this file to your computer and open it directly in Chrome or Edge."); 
-            } else if (error.name === 'NetworkError') {
-                log("Connection unstable. Please try again.", 'error');
-                log("Tip: Move closer or remove batteries from original dial.", 'info');
-            } else {
-                log("Connection failed: " + error, 'error');
-            }
-            this.disconnect();
+            this.handleConnectionError(error);
         }
+    }
+    
+    handleConnectionError(error) {
+        if (error.name === 'SecurityError' && error.message.includes('permissions policy')) {
+            log("BLOCKED: Web Bluetooth restricted in this environment.", 'error');
+            console.error("⚠️ Web Bluetooth is blocked. Save this file and open directly in Chrome/Edge.");
+        } else if (error.name === 'NetworkError') {
+            log("Connection unstable. Try again.", 'error');
+            log("Tip: Remove batteries from original dial first.", 'info');
+        } else if (error.name === 'NotFoundError') {
+            log("No device selected or scan cancelled.", 'info');
+        } else {
+            log(`Connection failed: ${error.message || error}`, 'error');
+        }
+        this.cleanup();
+        UI.setConnected(false);
     }
 
     async disconnect() {
         if (this.device && this.device.gatt.connected) {
+            log("Disconnecting...");
             this.device.gatt.disconnect();
         } else {
             this.onDisconnected();
@@ -367,128 +605,275 @@ class Z407Remote {
 
     onDisconnected() {
         log("Device disconnected.", 'error');
+        this.cleanup();
         UI.setConnected(false);
+    }
+    
+    cleanup() {
+        // Clear timers
+        if (this.handshakeTimeout) {
+            clearTimeout(this.handshakeTimeout);
+            this.handshakeTimeout = null;
+        }
+        if (this.inactivityTimer) {
+            clearTimeout(this.inactivityTimer);
+            this.inactivityTimer = null;
+        }
+        
+        // Reset state
         this.device = null;
         this.server = null;
         this.commandChar = null;
+        this.responseChar = null;
         this.isHandshakeComplete = false;
         this.isBassMode = false;
-        UI.setBassMode(false); // Reset UI to Volume mode on disconnect
+        this.currentSource = null;
+        this.pendingSourceSwitch = null;
+        this.lastActivityTime = null;
+        
+        // Reset UI
+        UI.setBassMode(false);
+        UI.setActiveSource(null);
+        UI.showInactivityWarning(false);
     }
 
-    async handleNotifications(event) {
-        const value = event.target.value;
-        const hexValue = this.bytesToHex(value);
-        log(`RX: ${hexValue}`, 'rx');
-
-        // Handshake Logic
-        if (hexValue === CONFIG.HANDSHAKE_1_RESP) {
-            log("Handshake Pt 1 ack. Waiting...");
-            setTimeout(() => {
-                log("Sending Pt 2...");
-                this.sendCommand(CONFIG.HANDSHAKE_2_SEND, true);
-            }, 150);
-        } else if (hexValue === CONFIG.HANDSHAKE_2_RESP || hexValue === "d40002") {
-            // MODIFIED: Immediately confirm connection upon receiving the second handshake acknowledgment
-            const isPerfect = (hexValue === CONFIG.HANDSHAKE_2_RESP);
-            log(isPerfect ? "Handshake Complete! Connection established." : "Handshake accepted (Code 02). Connection established.", 'success');
-            
-            this.isHandshakeComplete = true;
-            UI.setConnected(true);
-            UI.setBassMode(this.isBassMode); // Set initial UI mode
-        }
-        // Removed the check for CONFIG.HANDSHAKE_COMPLETE (d40003) as per user request.
-        // Other confirmation codes (c000 series, c101, etc.) are logged by the generic RX log.
-    }
-
-    /**
-     * Sends a direct hex command string. Used for static actions (e.g., input switching).
-     */
-    async sendCommand(hexString, isHandshake = false) {
+    // ==================== Communication Methods ====================
+    
+    async writeCommand(hexString, isHandshake = false) {
         if (!this.commandChar) {
-            log("Not connected! Command: " + hexString, 'error');
-            return;
+            log(`Not connected! (cmd: ${hexString})`, 'error');
+            return false;
         }
         
         try {
             const bytes = this.hexToBytes(hexString);
-            await this.commandChar.writeValue(bytes);
-            if(!isHandshake) log(`TX: ${hexString}`, 'tx');
+            
+            // Use writeValueWithoutResponse for faster repeated commands if available
+            if (!isHandshake && this.commandChar.properties.writeWithoutResponse) {
+                await this.commandChar.writeValueWithoutResponse(bytes);
+            } else {
+                await this.commandChar.writeValue(bytes);
+            }
+            
+            if (!isHandshake) {
+                log(`TX: ${hexString}`, 'tx');
+                this.resetActivityTimer();
+            }
+            return true;
         } catch (error) {
-            log(`Send failed: ${error}`, 'error');
+            log(`Write failed: ${error.message || error}`, 'error');
+            return false;
+        }
+    }
+
+    handleNotifications(event) {
+        const value = event.target.value;
+        const hexValue = this.bytesToHex(value);
+        
+        const description = RESPONSE_DESCRIPTIONS[hexValue] || "Unknown response";
+        log(`RX: ${hexValue} (${description})`, 'rx');
+
+        // ========== Handshake Handling ==========
+        if (hexValue === CONFIG.RESP_HANDSHAKE_INIT) {
+            // Received response to init, send acknowledge after delay
+            setTimeout(() => {
+                log("Sending handshake acknowledge...");
+                this.writeCommand(CONFIG.CMD_HANDSHAKE_ACK, true);
+            }, CONFIG.HANDSHAKE_DELAY_MS);
+            return;
+        }
+        
+        if (hexValue === CONFIG.RESP_HANDSHAKE_ACK || hexValue === CONFIG.RESP_HANDSHAKE_ACK_ALT) {
+            // Handshake acknowledged - we're now connected
+            // According to protocol, d40003 should follow, but we can start using it now
+            if (!this.isHandshakeComplete) {
+                this.completeConnection();
+            }
+            return;
+        }
+        
+        if (hexValue === CONFIG.RESP_CONNECTED) {
+            // d40003 - Connection fully established (this confirms everything is ready)
+            if (!this.isHandshakeComplete) {
+                this.completeConnection();
+            }
+            log("Connection fully established (d40003 received)", 'success');
+            return;
+        }
+
+        // ========== Source Switch Handling ==========
+        
+        // Command confirmations (source switch initiated)
+        if (hexValue === CONFIG.CONF_SRC_BLUETOOTH) {
+            this.pendingSourceSwitch = 'bluetooth';
+            UI.setSourcePending('Bluetooth');
+        } else if (hexValue === CONFIG.CONF_SRC_AUX) {
+            this.pendingSourceSwitch = 'aux';
+            UI.setSourcePending('AUX');
+        } else if (hexValue === CONFIG.CONF_SRC_USB) {
+            this.pendingSourceSwitch = 'usb';
+            UI.setSourcePending('USB');
+        }
+        
+        // Status updates (source actually changed)
+        else if (hexValue === CONFIG.STATUS_SRC_BLUETOOTH) {
+            this.currentSource = 'bluetooth';
+            this.pendingSourceSwitch = null;
+            UI.setActiveSource('bluetooth');
+            log("✓ Source: BLUETOOTH", 'status');
+        } else if (hexValue === CONFIG.STATUS_SRC_AUX) {
+            this.currentSource = 'aux';
+            this.pendingSourceSwitch = null;
+            UI.setActiveSource('aux');
+            log("✓ Source: AUX", 'status');
+        } else if (hexValue === CONFIG.STATUS_SRC_USB) {
+            this.currentSource = 'usb';
+            this.pendingSourceSwitch = null;
+            UI.setActiveSource('usb');
+            log("✓ Source: USB", 'status');
+        }
+        
+        // Reset activity timer on any response
+        if (this.isHandshakeComplete) {
+            this.resetActivityTimer();
+        }
+    }
+    
+    completeConnection() {
+        if (this.handshakeTimeout) {
+            clearTimeout(this.handshakeTimeout);
+            this.handshakeTimeout = null;
+        }
+        
+        this.isHandshakeComplete = true;
+        UI.setConnected(true);
+        UI.setBassMode(this.isBassMode);
+        this.resetActivityTimer();
+        
+        log("Handshake complete. Remote ready!", 'success');
+    }
+
+    // ==================== Command Methods ====================
+    
+    async playPause() {
+        await this.writeCommand(CONFIG.CMD_PLAY_PAUSE);
+    }
+    
+    async nextTrack() {
+        await this.writeCommand(CONFIG.CMD_NEXT_TRACK);
+    }
+    
+    async previousTrack() {
+        await this.writeCommand(CONFIG.CMD_PREV_TRACK);
+    }
+    
+    async enablePairing() {
+        log("Enabling Bluetooth pairing mode...", 'info');
+        await this.writeCommand(CONFIG.CMD_BT_PAIRING);
+    }
+
+    async switchSource(source) {
+        if (!this.commandChar) {
+            log("Not connected!", 'error');
+            return;
+        }
+        
+        const sourceConfig = {
+            'bluetooth': { cmd: CONFIG.CMD_SRC_BLUETOOTH, name: 'Bluetooth' },
+            'aux': { cmd: CONFIG.CMD_SRC_AUX, name: 'AUX' },
+            'usb': { cmd: CONFIG.CMD_SRC_USB, name: 'USB' },
+        };
+        
+        const config = sourceConfig[source];
+        if (!config) {
+            log(`Unknown source: ${source}`, 'error');
+            return;
+        }
+        
+        // Check if already on this source
+        if (this.currentSource === source) {
+            log(`Already on ${config.name}`, 'info');
+            return;
+        }
+        
+        log(`Requesting switch to ${config.name}...`, 'info');
+        UI.setSourcePending(config.name);
+        
+        const success = await this.writeCommand(config.cmd);
+        
+        if (success) {
+            // Set timeout for cases where status update isn't received
+            // (happens when already on that source - no cfXX response)
+            setTimeout(() => {
+                if (this.pendingSourceSwitch === source) {
+                    log(`No status confirmation for ${config.name}. May already be selected.`, 'info');
+                    this.currentSource = source;
+                    this.pendingSourceSwitch = null;
+                    UI.setActiveSource(source);
+                }
+            }, CONFIG.SOURCE_SWITCH_TIMEOUT_MS);
+        } else {
+            this.pendingSourceSwitch = null;
+            UI.setActiveSource(this.currentSource);
         }
     }
 
     /**
-     * Toggles between Volume and Bass adjustment modes.
+     * Toggle between Volume and Bass adjustment modes.
+     * NOTE: This is a CLIENT-SIDE state only. The speaker doesn't track this.
+     * The center button on the physical remote just decides which commands to send.
+     * We optionally play the mode switch chime for feedback.
      */
     async toggleBassMode() {
-        // 0x8502 is the command that triggers the mode switch chime/signal
-        await this.sendCommand(CONFIG.CMD_TOGGLE_MODE);
-        
-        // Toggle internal state and update UI
         this.isBassMode = !this.isBassMode;
         UI.setBassMode(this.isBassMode);
         
-        log(this.isBassMode ? "Switched to BASS mode" : "Switched to VOLUME mode");
+        // Play mode switch chime for audio feedback (optional)
+        await this.writeCommand(CONFIG.CMD_SOUND_MODE);
+        
+        log(this.isBassMode ? "Mode: BASS adjustment" : "Mode: VOLUME adjustment");
     }
 
-    /**
-     * Sends the correct Volume or Bass command based on the current mode.
-     */
     async adjustLevel(direction) {
         if (!this.commandChar) {
             log("Not connected!", 'error');
             return;
         }
         
-        let hexCode = "";
-        let action = "";
+        let hexCode, action;
 
         if (this.isBassMode) {
-            if (direction === 'up') {
-                hexCode = CONFIG.CMD_BASS_UP;
-                action = "Bass Up";
-            } else {
-                hexCode = CONFIG.CMD_BASS_DOWN;
-                action = "Bass Down";
-            }
+            hexCode = direction === 'up' ? CONFIG.CMD_BASS_UP : CONFIG.CMD_BASS_DOWN;
+            action = direction === 'up' ? "Bass +" : "Bass -";
         } else {
-            if (direction === 'up') {
-                hexCode = CONFIG.CMD_VOL_UP;
-                action = "Volume Up";
-            } else {
-                hexCode = CONFIG.CMD_VOL_DOWN;
-                action = "Volume Down";
-            }
+            hexCode = direction === 'up' ? CONFIG.CMD_VOL_UP : CONFIG.CMD_VOL_DOWN;
+            action = direction === 'up' ? "Volume +" : "Volume -";
         }
 
-        try {
-            const bytes = this.hexToBytes(hexCode);
-            await this.commandChar.writeValue(bytes);
-            log(`TX: ${hexCode} (${action})`, 'tx');
-        } catch (error) {
-            log(`Send failed: ${error}`, 'error');
-        }
+        await this.writeCommand(hexCode);
     }
     
-    // Custom method to handle Reset (replaces the standard confirm() dialog)
     requestReset() {
-        log("Factory Reset requested. Sending '8300' now. The speaker should confirm with '0xc300'.", 'error');
-        this.sendCommand(CONFIG.CMD_RESET);
+        log("⚠️ Factory Reset requested!", 'warn');
+        log("Sending reset command (8300)...", 'error');
+        this.writeCommand(CONFIG.CMD_FACTORY_RESET);
     }
 }
+
+// ==================== Initialization ====================
 
 const remote = new Z407Remote();
 
 if (!navigator.bluetooth) {
-    log("Web Bluetooth API not supported in this browser. Please use Chrome/Edge.", 'error');
-    document.getElementById('btnConnect').disabled = true;
-    document.getElementById('btnConnect').innerText = "Browser Not Supported";
-    document.getElementById('btnConnect').classList.add('bg-gray-600', 'cursor-not-allowed');
-    document.getElementById('btnConnect').classList.remove('bg-blue-600', 'hover:bg-blue-500');
+    log("Web Bluetooth not supported. Use Chrome or Edge.", 'error');
+    const btn = document.getElementById('btnConnect');
+    btn.disabled = true;
+    btn.innerText = "Browser Not Supported";
+    btn.classList.add('bg-gray-600', 'cursor-not-allowed');
+    btn.classList.remove('bg-blue-600', 'hover:bg-blue-500');
 } else {
     document.getElementById('btnConnect').addEventListener('click', () => remote.connect());
+    log("Web Bluetooth available. Click 'Find & Connect Speaker' to begin.");
 }
 
 </script>

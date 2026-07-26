@@ -235,7 +235,7 @@ const CONFIG = {
     
     // Handshake Commands
     CMD_HANDSHAKE_INIT: "8405",    // First step: Pairing Initiate
-    CMD_HANDSHAKE_ACK: "8400",     // Second step: Pairing Acknowledge
+    CMD_HANDSHAKE_GET_SRC: "8400", // Second step: Getting the current source
     
     // Audio Control Commands
     CMD_BASS_UP: "8000",
@@ -266,10 +266,10 @@ const CONFIG = {
     // ========== RESPONSES (Receive from speaker) ==========
     
     // Handshake Responses
-    RESP_HANDSHAKE_INIT: "d40501",   // Response to CMD_HANDSHAKE_INIT
-    RESP_HANDSHAKE_ACK: "d40001",    // Response to CMD_HANDSHAKE_ACK
-    RESP_HANDSHAKE_ACK_ALT: "d40002", // Alternative ack (observed in testing)
-    RESP_CONNECTED: "d40003",         // Connection fully established
+    RESP_HANDSHAKE_INIT: "d40501",  // Response to CMD_HANDSHAKE_INIT
+    RESP_HANDSHAKE_BT: "d40001",    // Response to CMD_HANDSHAKE_GET_SRC
+    RESP_HANDSHAKE_AUX: "d40002",   // Response to CMD_HANDSHAKE_GET_SRC
+    RESP_HANDSHAKE_USB: "d40003",   // Response to CMD_HANDSHAKE_GET_SRC
     
     // Command Confirmations (cXXX mirrors 8XXX commands)
     CONF_BASS_UP: "c000",
@@ -293,6 +293,7 @@ const CONFIG = {
     STATUS_SRC_BLUETOOTH: "cf04",
     STATUS_SRC_AUX: "cf05",
     STATUS_SRC_USB: "cf06",
+    STATUS_READY_FOR_CMD: "cf0b",
     
     // Timing constants
     HANDSHAKE_DELAY_MS: 150,         // Delay between handshake steps
@@ -304,9 +305,9 @@ const CONFIG = {
 const RESPONSE_DESCRIPTIONS = {
     // Handshake
     "d40501": "Handshake init acknowledged",
-    "d40001": "Handshake ack acknowledged",
-    "d40002": "Handshake ack acknowledged (alt)",
-    "d40003": "Connection fully established",
+    "d40001": "Handshake ack acknowledged, Now on BLUETOOTH",
+    "d40002": "Handshake ack acknowledged, Now on AUX",
+    "d40003": "Handshake ack acknowledged, Now on USB",
     
     // Audio confirmations
     "c000": "Bass Up confirmed",
@@ -338,6 +339,7 @@ const RESPONSE_DESCRIPTIONS = {
     "cf04": "✓ Now on BLUETOOTH",
     "cf05": "✓ Now on AUX",
     "cf06": "✓ Now on USB",
+    "cf0b": "ready for commands",
 };
 
 /**
@@ -674,30 +676,11 @@ class Z407Remote {
         log(`RX: ${hexValue} (${description})`, 'rx');
 
         // ========== Handshake Handling ==========
-        if (hexValue === CONFIG.RESP_HANDSHAKE_INIT) {
-            // Received response to init, send acknowledge after delay
-            setTimeout(() => {
-                log("Sending handshake acknowledge...");
-                this.writeCommand(CONFIG.CMD_HANDSHAKE_ACK, true);
-            }, CONFIG.HANDSHAKE_DELAY_MS);
-            return;
-        }
-        
-        if (hexValue === CONFIG.RESP_HANDSHAKE_ACK || hexValue === CONFIG.RESP_HANDSHAKE_ACK_ALT) {
-            // Handshake acknowledged - we're now connected
-            // According to protocol, d40003 should follow, but we can start using it now
+        if (hexValue === CONFIG.STATUS_READY_FOR_CMD) {
+            this.writeCommand(CONFIG.CMD_HANDSHAKE_GET_SRC, true);
             if (!this.isHandshakeComplete) {
                 this.completeConnection();
             }
-            return;
-        }
-        
-        if (hexValue === CONFIG.RESP_CONNECTED) {
-            // d40003 - Connection fully established (this confirms everything is ready)
-            if (!this.isHandshakeComplete) {
-                this.completeConnection();
-            }
-            log("Connection fully established (d40003 received)", 'success');
             return;
         }
 
@@ -713,6 +696,20 @@ class Z407Remote {
         } else if (hexValue === CONFIG.CONF_SRC_USB) {
             this.pendingSourceSwitch = 'usb';
             UI.setSourcePending('USB');
+        }
+
+        // Source at startup
+        else if (hexValue === CONFIG.RESP_HANDSHAKE_BT) {
+            this.currentSource = 'bluetooth';
+            UI.setActiveSource('bluetooth');
+        }
+        else if (hexValue === CONFIG.RESP_HANDSHAKE_AUX) {
+            this.currentSource = 'aux';
+            UI.setActiveSource('aux');
+        }
+        else if (hexValue === CONFIG.RESP_HANDSHAKE_USB) {
+            this.currentSource = 'usb';
+            UI.setActiveSource('usb');
         }
         
         // Status updates (source actually changed)
